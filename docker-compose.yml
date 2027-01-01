@@ -12,6 +12,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=TweetBook;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;"
+      JwtSettings__Secret: ${JWT_SECRET}
     ports:
       - "7000:8080"
     depends_on:

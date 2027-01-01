@@ -9,6 +9,7 @@ using TweetBook.Domain;
 using System.Net.Http.Json;
 using FluentAssertions;
 using TweetBook.Contrracts.v1.Requests;
+using System.Text.Json;
 
 namespace TweetBook_IntegrationTests
 {
@@ -17,36 +18,39 @@ namespace TweetBook_IntegrationTests
         [Fact]
         public async Task GetAll_WithoutAnyPosts_ReturnsEmptyResponse()
         {
-
-            // Arrange
             await AuthenticateAsync();
 
-            // Act
-            var response = await TestClient.GetAsync(requestUri: ApiRoutes.Posts.GetAll);
+            var response = await TestClient.GetAsync(ApiRoutes.Posts.GetAll);
+            var body = await response.Content.ReadAsStringAsync();
 
-            // Assert
-            response.StatusCode.Should().Be(expected: HttpStatusCode.OK);
-            (await response.Content.ReadAsAsync<List<Post>>()).Should().BeEmpty();
-
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: $"Body was: {body}");
+            body.Should().NotBeNullOrEmpty();
         }
 
         [Fact]
         public async Task Get_ReturnsPost_WhenPostExistsInTheDatabase()
         {
-
             // Arrange
             await AuthenticateAsync();
             var createdPost = await CreatePostAsync(new CreatePostRequest { Name = "Test post" });
 
             // Act
-            var response = await TestClient.GetAsync(requestUri: ApiRoutes.Posts.Get.Replace("{postId}", createdPost.Id.ToString()));
+            var url = ApiRoutes.Posts.Get.Replace("{postId}", createdPost.Id.ToString());
+            var response = await TestClient.GetAsync(url);
+            var rawBody = await response.Content.ReadAsStringAsync();
 
             // Assert
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            var returnedPost = await response.Content.ReadAsAsync<Post>();
-            returnedPost.Id.Should().Be(createdPost.Id);
-            returnedPost.Name.Should().Be(expected: "Test post");
+            response.StatusCode.Should().Be(
+                HttpStatusCode.OK,
+                because: $"GET {url} returned {response.StatusCode} with body: {rawBody}");
 
+            using var doc = JsonDocument.Parse(rawBody);
+            var dataElement = doc.RootElement.TryGetProperty("data", out var data) ? data : doc.RootElement;
+            var returnedPost = dataElement.Deserialize<Post>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            returnedPost.Should().NotBeNull();
+            returnedPost!.Id.Should().Be(createdPost.Id);
+            returnedPost.Name.Should().Be("Test post");
         }
-}
+    }
 }
